@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -22,7 +23,11 @@ type PgCredentials struct {
 func GetConfig() (*Config, error) {
 	err := godotenv.Load()
 	if err != nil {
-		log.Fatal("Error loading .env file")
+		if errors.Is(err, os.ErrNotExist) {
+			log.Println("INFO: .env file not found, using env variables")
+		} else {
+			return nil, fmt.Errorf("failed to load .env file: %w", err)
+		}
 	}
 
 	user := os.Getenv("PG_USER")
