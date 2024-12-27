@@ -1,6 +1,7 @@
 package posgres
 
 import (
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -38,12 +39,17 @@ func (o *OrderRow) OrderRowFromOrder(order *models.Order) {
 }
 
 type OrderStorage struct {
-	db *PgClient
+	tx Tx
 }
 
-func NewOrderStorage(client *PgClient) api.OrderStorage {
+func NewOrderStorage(db *sql.DB, tx Tx) api.OrderStorage {
+	if tx == nil {
+		return &OrderStorage{
+			tx: db,
+		}
+	}
 	return &OrderStorage{
-		db: client,
+		tx: tx,
 	}
 }
 
@@ -52,7 +58,7 @@ func (o *OrderStorage) GetOrder(id string) (*models.Order, error) {
 	FROM Orders
 	WHERE OrderID = $1`
 
-	rows, err := o.db.client.Query(query, id)
+	rows, err := o.tx.Query(query, id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query order, err: %w", err)
 	}
@@ -78,7 +84,7 @@ func (o *OrderStorage) SaveOrder(order *models.Order) error {
 	var orderRow OrderRow
 	orderRow.OrderRowFromOrder(order)
 
-	_, err := o.db.client.Exec(query, orderRow.OrderID, orderRow.UserID, orderRow.OrderStatus, orderRow.IsFinal, orderRow.CreateAt, orderRow.UpdateAt)
+	_, err := o.tx.Exec(query, orderRow.OrderID, orderRow.UserID, orderRow.OrderStatus, orderRow.IsFinal, orderRow.CreateAt, orderRow.UpdateAt)
 	if err != nil {
 		return fmt.Errorf("failed to insert order, err: %w", err)
 	}
@@ -94,7 +100,7 @@ func (o *OrderStorage) UpdateOrder(order *models.Order) error {
 	var orderRow OrderRow
 	orderRow.OrderRowFromOrder(order)
 
-	_, err := o.db.client.Exec(query, orderRow.OrderID, orderRow.UserID, orderRow.OrderStatus, orderRow.IsFinal, orderRow.CreateAt, orderRow.UpdateAt)
+	_, err := o.tx.Exec(query, orderRow.OrderID, orderRow.UserID, orderRow.OrderStatus, orderRow.IsFinal, orderRow.CreateAt, orderRow.UpdateAt)
 	if err != nil {
 		return fmt.Errorf("failed to exec update order, err: %w", err)
 	}
@@ -159,7 +165,7 @@ func (o *OrderStorage) GetOrders(filter *models.OrderFilter) ([]*models.Order, e
 		query = fmt.Sprintf("%s %s", query, offsetStmt)
 	}
 
-	rows, err := o.db.client.Query(query)
+	rows, err := o.tx.Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query %s, err: %w", query, err)
 	}

@@ -14,12 +14,12 @@ const (
 )
 
 type OrderService struct {
-	orderStorage api.OrderStorage
+	reg api.StorageRegistry
 }
 
-func NewOrderService(order api.OrderStorage) *OrderService {
+func NewOrderService(registry api.StorageRegistry) *OrderService {
 	return &OrderService{
-		orderStorage: order,
+		reg: registry,
 	}
 }
 
@@ -72,5 +72,5 @@ func (s *OrderService) GetOrders(filter *models.OrderFilter) ([]*models.Order, e
 		SortBy:    &sortBy,
 		SortOrder: &sortOrder,
 	}
-	return s.orderStorage.GetOrders(orderFilter)
+	return s.reg.OrderStorage().GetOrders(orderFilter)
 }

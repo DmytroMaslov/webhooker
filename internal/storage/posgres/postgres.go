@@ -14,7 +14,7 @@ const (
 )
 
 type PgClient struct {
-	client *sql.DB
+	Client *sql.DB
 }
 
 func NewPgClient(cfg *config.PgCredentials) (*PgClient, error) {
@@ -29,10 +29,10 @@ func NewPgClient(cfg *config.PgCredentials) (*PgClient, error) {
 	}
 
 	return &PgClient{
-		client: db,
+		Client: db,
 	}, nil
 }
 
 func (c *PgClient) Close() error {
-	return c.client.Close()
+	return c.Client.Close()
 }

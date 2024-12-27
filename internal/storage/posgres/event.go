@@ -1,6 +1,7 @@
 package posgres
 
 import (
+	"database/sql"
 	"fmt"
 	"time"
 	"webhooker/internal/services/models"
@@ -41,12 +42,17 @@ func (e *EventRow) EventRowFromEvent(event *models.Event) {
 }
 
 type EventStorage struct {
-	db *PgClient
+	tx Tx
 }
 
-func NewEventStorage(client *PgClient) *EventStorage {
+func NewEventStorage(db *sql.DB, tx Tx) *EventStorage {
+	if tx == nil {
+		return &EventStorage{
+			tx: db,
+		}
+	}
 	return &EventStorage{
-		db: client,
+		tx: tx,
 	}
 }
 
@@ -56,7 +62,7 @@ func (e *EventStorage) SaveEvent(event *models.Event) error {
 
 	query := "INSERT INTO Events(EventID, OrderID, UserID, OrderStatus, IsFinal, CreateAt, UpdateAt) VALUES($1, $2, $3, $4, $5, $6, $7)"
 
-	_, err := e.db.client.Exec(query, eventRow.EventID, eventRow.OrderID, eventRow.UserID, eventRow.OrderStatus, eventRow.IsFinal, eventRow.CreateAt, eventRow.UpdateAt)
+	_, err := e.tx.Exec(query, eventRow.EventID, eventRow.OrderID, eventRow.UserID, eventRow.OrderStatus, eventRow.IsFinal, eventRow.CreateAt, eventRow.UpdateAt)
 	if err != nil {
 		if err, ok := err.(*pq.Error); ok {
 			if err.Code.Name() == "unique_violation" {
@@ -76,7 +82,7 @@ func (e *EventStorage) UpdateEvent(event *models.Event) error {
 	var eventRow EventRow
 	eventRow.EventRowFromEvent(event)
 
-	_, err := e.db.client.Exec(query, eventRow.EventID, eventRow.OrderID, eventRow.UserID, eventRow.OrderStatus, eventRow.IsFinal, eventRow.CreateAt, eventRow.UpdateAt)
+	_, err := e.tx.Exec(query, eventRow.EventID, eventRow.OrderID, eventRow.UserID, eventRow.OrderStatus, eventRow.IsFinal, eventRow.CreateAt, eventRow.UpdateAt)
 	if err != nil {
 		return fmt.Errorf("failed to update event, err: %w", err)
 	}
@@ -97,7 +103,7 @@ func (e *EventStorage) GetEvents(filter *models.EventsFilter) ([]*models.Event, 
 		query = addWhere(query, whereStmt)
 	}
 
-	rows, err := e.db.client.Query(query)
+	rows, err := e.tx.Query(query)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query events %w", err)
 	}

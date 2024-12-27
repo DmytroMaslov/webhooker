@@ -1,28 +1,26 @@
 package services
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"webhooker/internal/queue/inmemory"
 	"webhooker/internal/schedule/delay"
 	"webhooker/internal/services/models"
 	"webhooker/internal/storage/api"
-	"webhooker/internal/storage/posgres"
 )
 
 type WebhookService struct {
-	eventStorage *posgres.EventStorage
-	orderStorage api.OrderStorage
-	broker       *inmemory.Broker
-	delay        *delay.Delay
+	storageRegistry api.StorageRegistry
+	broker          *inmemory.Broker
+	delay           *delay.Delay
 }
 
-func NewWebhookService(event *posgres.EventStorage, order api.OrderStorage, broker *inmemory.Broker, delay *delay.Delay) *WebhookService {
+func NewWebhookService(broker *inmemory.Broker, delay *delay.Delay, storageRegistry api.StorageRegistry) *WebhookService {
 	return &WebhookService{
-		eventStorage: event,
-		orderStorage: order,
-		broker:       broker,
-		delay:        delay,
+		broker:          broker,
+		delay:           delay,
+		storageRegistry: storageRegistry,
 	}
 }
 
@@ -31,12 +29,16 @@ func (s *WebhookService) SaveEvent(event *models.Event) error {
 		return fmt.Errorf("unsupported status")
 	}
 
-	order, err := s.orderStorage.GetOrder(event.OrderID)
+	// get event by id
+	// if already exist: models.ErrAlreadyExist
+
+	order, err := s.storageRegistry.OrderStorage().GetOrder(event.OrderID)
 	if err != nil {
 		return err
 	}
 
-	events, err := s.eventStorage.GetEvents(&models.EventsFilter{OrderID: &event.OrderID})
+	// here retrieve only event status, put them in map
+	events, err := s.storageRegistry.EventStorage().GetEvents(&models.EventsFilter{OrderID: &event.OrderID})
 	if err != nil {
 		return err
 	}
@@ -48,6 +50,10 @@ func (s *WebhookService) SaveEvent(event *models.Event) error {
 	}
 
 	if event.OrderStatus == models.PendingStatus || event.OrderStatus == models.ConfirmedStatus {
+		// search event in db not in memory
+		// select OrderStatus from Events where OrderID = event.OrderID
+		// if count > 0 return models.ErrAfterFinal
+		// composite index on OrderID, OrderStatus
 		doneEvent := searchEventByStatus(events, models.DoneStatus)
 		if doneEvent != nil && event.UpdateAt.After(doneEvent.UpdateAt) {
 			return models.ErrAfterFinal
@@ -65,6 +71,9 @@ func (s *WebhookService) SaveEvent(event *models.Event) error {
 	}
 
 	if event.OrderStatus == models.ReturnStatus || event.OrderStatus == models.FailedStatus {
+		// add index order_id is_final
+		// receive isFinal from db
+
 		// check if order in final state
 		if order.IsFinal {
 			return models.ErrAfterFinal
@@ -99,58 +108,104 @@ func (s *WebhookService) SaveEvent(event *models.Event) error {
 	s.broker.Publish(event.OrderID, event)
 
 	// save event and order in db
-	s.process(event, order)
+	s.processTX(event, order)
 	return nil
 }
 
-func (s *WebhookService) process(event *models.Event, order *models.Order) error {
-	err := s.eventStorage.SaveEvent(event)
-	if err != nil {
-		return fmt.Errorf("failed to process err %w", err)
-	}
+func (s *WebhookService) processTX(event *models.Event, order *models.Order) error {
+	return s.storageRegistry.Transaction(context.TODO(), func(txRepo api.StorageRegistry) error {
+		err := txRepo.EventStorage().SaveEvent(event)
+		if err != nil {
+			return fmt.Errorf("failed to process err %w", err)
+		}
 
-	// update order only if priority of new event higher than event in order
-	// for example we can receive DoneStatus and after than PendingStatus
+		// update order only if priority of new event higher than event in order
+		// for example we can receive DoneStatus and after than PendingStatus
 
-	if models.StatusPriority[event.OrderStatus] < models.StatusPriority[order.Status] {
+		if models.StatusPriority[event.OrderStatus] < models.StatusPriority[order.Status] {
+			return nil
+		}
+
+		// save new order
+		if order.ID == "" {
+			err := txRepo.OrderStorage().SaveOrder(&models.Order{
+				ID:       event.OrderID,
+				UserID:   event.UserID,
+				Status:   event.OrderStatus,
+				IsFinal:  event.IsFinal,
+				CreateAt: event.CreateAt,
+				UpdateAt: event.UpdateAt,
+			})
+			if err != nil {
+				return err
+			}
+		} else {
+			// update existing one
+			err := txRepo.OrderStorage().UpdateOrder(&models.Order{
+				ID:       order.ID,
+				UserID:   order.UserID,
+				Status:   event.OrderStatus,
+				IsFinal:  event.IsFinal,
+				CreateAt: order.CreateAt,
+				UpdateAt: event.UpdateAt,
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+/*
+	func (s *WebhookService) process(event *models.Event, order *models.Order) error {
+		err := s.eventStorage.SaveEvent(event)
+		if err != nil {
+			return fmt.Errorf("failed to process err %w", err)
+		}
+
+		// update order only if priority of new event higher than event in order
+		// for example we can receive DoneStatus and after than PendingStatus
+
+		if models.StatusPriority[event.OrderStatus] < models.StatusPriority[order.Status] {
+			return nil
+		}
+
+		// save new order
+		if order.ID == "" {
+			err := s.orderStorage.SaveOrder(&models.Order{
+				ID:       event.OrderID,
+				UserID:   event.UserID,
+				Status:   event.OrderStatus,
+				IsFinal:  event.IsFinal,
+				CreateAt: event.CreateAt,
+				UpdateAt: event.UpdateAt,
+			})
+			if err != nil {
+				return err
+			}
+		} else {
+			// update existing one
+			err := s.orderStorage.UpdateOrder(&models.Order{
+				ID:       order.ID,
+				UserID:   order.UserID,
+				Status:   event.OrderStatus,
+				IsFinal:  event.IsFinal,
+				CreateAt: order.CreateAt,
+				UpdateAt: event.UpdateAt,
+			})
+			if err != nil {
+				return err
+			}
+		}
+
 		return nil
 	}
-
-	// save new order
-	if order.ID == "" {
-		err := s.orderStorage.SaveOrder(&models.Order{
-			ID:       event.OrderID,
-			UserID:   event.UserID,
-			Status:   event.OrderStatus,
-			IsFinal:  event.IsFinal,
-			CreateAt: event.CreateAt,
-			UpdateAt: event.UpdateAt,
-		})
-		if err != nil {
-			return err
-		}
-	} else {
-		// update existing one
-		err := s.orderStorage.UpdateOrder(&models.Order{
-			ID:       order.ID,
-			UserID:   order.UserID,
-			Status:   event.OrderStatus,
-			IsFinal:  event.IsFinal,
-			CreateAt: order.CreateAt,
-			UpdateAt: event.UpdateAt,
-		})
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
+*/
 func (s *WebhookService) processWithDelay(event *models.Event) {
 	e := *event // to avoid data race
 	fn := func() {
-		order, err := s.orderStorage.GetOrder(event.OrderID)
+		order, err := s.storageRegistry.OrderStorage().GetOrder(event.OrderID)
 		if err != nil {
 			log.Printf("failed to change order status after cooldown, orderID %s, err:%s", event.OrderID, err.Error())
 			return
@@ -164,13 +219,13 @@ func (s *WebhookService) processWithDelay(event *models.Event) {
 
 		// update order in db
 		order.IsFinal = true
-		err = s.orderStorage.UpdateOrder(order)
+		err = s.storageRegistry.OrderStorage().UpdateOrder(order)
 		if err != nil {
 			log.Printf("failed to update order after cooldown, orderID %s, err:%s", event.OrderID, err.Error())
 		}
 
 		// update chinazes to final state
-		err = s.eventStorage.UpdateEvent(event)
+		err = s.storageRegistry.EventStorage().UpdateEvent(event)
 		if err != nil {
 			log.Printf("failed to update event after cooldown, eventID %s, err:%s", event.EventID, err.Error())
 		}

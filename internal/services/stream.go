@@ -42,7 +42,7 @@ func (s *WebhookService) GetEventStream(ctx context.Context, orderId string) (ch
 		defer close(doneCh)
 		defer close(errCh)
 
-		order, err := s.orderStorage.GetOrder(orderId)
+		order, err := s.storageRegistry.OrderStorage().GetOrder(orderId)
 		if err != nil {
 			errCh <- fmt.Errorf("failed to get order %w", err)
 			return
@@ -52,7 +52,7 @@ func (s *WebhookService) GetEventStream(ctx context.Context, orderId string) (ch
 			order.ID = orderId
 		}
 
-		events, err := s.eventStorage.GetEvents(&models.EventsFilter{OrderID: &orderId})
+		events, err := s.storageRegistry.EventStorage().GetEvents(&models.EventsFilter{OrderID: &orderId})
 		if err != nil {
 			errCh <- fmt.Errorf("failed to get events %w", err)
 			return

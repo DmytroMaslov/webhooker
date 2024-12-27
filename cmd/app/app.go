@@ -28,15 +28,14 @@ func (a *App) Run() {
 		log.Fatal("failed to create db client %w", err)
 	}
 
-	eventStorage := posgres.NewEventStorage(dbClient)
-	orderStorage := posgres.NewOrderStorage(dbClient)
+	storageRegistry := posgres.NewStorageRegistry(dbClient.Client, nil)
 
 	broker := inmemory.NewBroker()
 
 	delay := delay.NewDelay()
 
-	webhookService := services.NewWebhookService(eventStorage, orderStorage, broker, delay)
-	orderService := services.NewOrderService(orderStorage)
+	webhookService := services.NewWebhookService(broker, delay, storageRegistry)
+	orderService := services.NewOrderService(storageRegistry)
 
 	handlers := handlers.NewHandler(webhookService, orderService)
 
