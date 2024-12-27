@@ -10,7 +10,7 @@ import (
 func main() {
 	c, err := config.GetConfig()
 	if err != nil {
-		log.Fatal("failed to get config")
+		log.Fatalf("failed to get config, %s", err)
 	}
 	app := app.App{
 		Config: c,
