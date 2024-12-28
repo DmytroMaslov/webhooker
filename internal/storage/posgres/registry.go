@@ -49,7 +49,7 @@ func (r *StorageRegistry) Transaction(ctx context.Context, fn func(repo api.Stor
 	newrepo := NewStorageRegistry(r.db, tx)
 
 	if err := fn(newrepo); err != nil {
-		log.Println("Transaction.Rollback")
+		log.Println("Transaction.Rollback", err.Error())
 		if err := tx.Rollback(); err != nil {
 			return err
 		}

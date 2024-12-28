@@ -18,11 +18,11 @@ func main() {
 		log.Fatalf("failed to clean db: %v", err)
 	}
 
-	targets := generateNtargets(1000)
+	targets := generateNtargets(600)
 
 	attacker := vegeta.NewAttacker()
-	rate := vegeta.Rate{Freq: 50, Per: time.Second}
-	duration := 20 * time.Second
+	rate := vegeta.Rate{Freq: 10, Per: time.Second}
+	duration := 60 * time.Second
 
 	var metrics vegeta.Metrics
 	for res := range attacker.Attack(vegeta.NewStaticTargeter(targets...), rate, duration, "Big Bang") {

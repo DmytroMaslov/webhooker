@@ -1,20 +1,25 @@
+FILENAME = $(date +"file%F-%T.bench")
+
 build-local:
 	go build -o ./tmp/bin/app ./cmd/main.go
 
 build-docker:
 	docker build -t webhooker .
 
-run: build
+run: build-local
 	./tmp/bin/app
 
 clean:
 	rm -f -r ./tmp
 	rm -f -r ./VOLUMES
 
-up-env:
-	docker compose --env-file .env up -d
+up:
+	docker compose --env-file .env-container up -d
 
-down-env:
+up-db:
+	docker compose --env-file .env-container up -d postgresdb
+
+down:
 	docker compose down
 
 test:
@@ -25,3 +30,6 @@ generateMock:
 
 perf-test:
 	go run ./testing/performance/webhooker.go
+
+profile:
+	go tool ./tmp/bin/app http://127.0.0.1:8080/debug/pprof/profile

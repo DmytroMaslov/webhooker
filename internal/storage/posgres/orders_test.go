@@ -33,7 +33,7 @@ func Test_GetOrder(t *testing.T) {
 
 	mock.ExpectQuery(`SELECT OrderID, UserId, OrderStatus, IsFinal, CreateAt, UpdateAt FROM Orders WHERE OrderID = \$1`).WithArgs(expOrder.ID).WillReturnRows(orderRow)
 
-	storage := OrderStorage{db: &PgClient{db}}
+	storage := OrderStorage{tx: db}
 
 	order, err := storage.GetOrder(expOrder.ID)
 	assert.Nil(t, err)

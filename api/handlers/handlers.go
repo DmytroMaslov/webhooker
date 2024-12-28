@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"net/http/pprof"
 	"time"
 	"webhooker/internal/services"
 )
@@ -27,5 +28,11 @@ func (h *Handlers) GetHandlers() *http.ServeMux {
 	mux.HandleFunc("POST /webhooks/payments/orders", h.ReceiveWebhook)
 	mux.HandleFunc("GET /orders", h.GetOrders)
 	mux.HandleFunc("GET /orders/{order_id}/events", h.StreamEvents)
+
+	mux.HandleFunc("/debug/pprof/", pprof.Index)
+	mux.HandleFunc("/debug/pprof/cmdline", pprof.Cmdline)
+	mux.HandleFunc("/debug/pprof/profile", pprof.Profile)
+	mux.HandleFunc("/debug/pprof/symbol", pprof.Symbol)
+	mux.HandleFunc("/debug/pprof/trace", pprof.Trace)
 	return mux
 }

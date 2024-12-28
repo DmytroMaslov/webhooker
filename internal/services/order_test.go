@@ -31,7 +31,7 @@ func Test_GetOrders(t *testing.T) {
 	testCases := []struct {
 		name    string
 		args    *models.OrderFilter
-		prepare func(*apiMock.MockOrderStorage)
+		prepare func(r *apiMock.MockStorageRegistry, o *apiMock.MockOrderStorage)
 		exp     []*models.Order
 		expErr  error
 	}{
@@ -45,8 +45,9 @@ func Test_GetOrders(t *testing.T) {
 				SortBy:    &sortBy,
 				SortOrder: &sortOrder,
 			},
-			prepare: func(m *apiMock.MockOrderStorage) {
-				m.EXPECT().GetOrders(&models.OrderFilter{
+			prepare: func(r *apiMock.MockStorageRegistry, o *apiMock.MockOrderStorage) {
+				r.EXPECT().OrderStorage().Return(o)
+				o.EXPECT().GetOrders(&models.OrderFilter{
 					Status:    statusDone,
 					UserID:    &userID,
 					Limit:     &limitFive,
@@ -62,8 +63,9 @@ func Test_GetOrders(t *testing.T) {
 			args: &models.OrderFilter{
 				IsFinal: &isFinal,
 			},
-			prepare: func(m *apiMock.MockOrderStorage) {
-				m.EXPECT().GetOrders(&models.OrderFilter{
+			prepare: func(r *apiMock.MockStorageRegistry, o *apiMock.MockOrderStorage) {
+				r.EXPECT().OrderStorage().Return(o)
+				o.EXPECT().GetOrders(&models.OrderFilter{
 					IsFinal:   &isFinal,
 					Limit:     &defLimit,
 					Offset:    &defOffset,
@@ -84,13 +86,14 @@ func Test_GetOrders(t *testing.T) {
 			ctr := gomock.NewController(t)
 			defer ctr.Finish()
 
-			orderStorageMock := apiMock.NewMockOrderStorage(ctr)
+			regMock := apiMock.NewMockStorageRegistry(ctr)
+			orderMock := apiMock.NewMockOrderStorage(ctr)
 			if tc.prepare != nil {
-				tc.prepare(orderStorageMock)
+				tc.prepare(regMock, orderMock)
 			}
 
 			s := &OrderService{
-				orderStorage: orderStorageMock,
+				reg: regMock,
 			}
 
 			res, err := s.GetOrders(tc.args)
