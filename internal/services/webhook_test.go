@@ -18,8 +18,11 @@ import (
 
 // go test -bench=BenchmarkSaveEvent -benchmem -memprofile memprofile.out -cpuprofile profile.out
 // go tool pprof profile.out
+
+// go test -bench=BenchmarkSaveEventInTX$ ./internal/services -benchmem -memprofile memprofile.prof -cpuprofile profile.prof
+// go test -bench=BenchmarkSaveEventInTX$ ./internal/services -benchmem -memprofile ./tmp_test/memprofile_nopool.prof -cpuprofile ./tmp_test/profile_nopool.prof
 func BenchmarkSaveEventInTX(b *testing.B) {
-	creds := &config.PgCredentials{
+	creds := &config.PgConf{
 		User:     "test",
 		Password: "test",
 		Host:     "localhost",
@@ -56,7 +59,7 @@ func BenchmarkSaveEventInTX(b *testing.B) {
 			CreateAt:    time.Time{},
 			UpdateAt:    time.Time{},
 		}
-		ws.SaveEvent(event)
+		err := ws.SaveEvent(event)
 		assert.NoError(b, err)
 	}
 }

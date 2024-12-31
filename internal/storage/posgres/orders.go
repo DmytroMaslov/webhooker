@@ -169,6 +169,7 @@ func (o *OrderStorage) GetOrders(filter *models.OrderFilter) ([]*models.Order, e
 	if err != nil {
 		return nil, fmt.Errorf("failed to query %s, err: %w", query, err)
 	}
+	defer rows.Close()
 
 	var orders []*models.Order
 

@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -22,6 +21,7 @@ type App struct {
 
 func (a *App) Run() {
 	log.Printf("App started\n")
+	log.Printf("And wait for...\n")
 
 	dbClient, err := posgres.NewPgClient(&a.Config.Postgress)
 	if err != nil {
@@ -43,11 +43,11 @@ func (a *App) Run() {
 
 	err = server.Serve()
 	if err != nil {
-		log.Fatalf(fmt.Sprintf("failed to serve, err: %s", err))
+		log.Fatal("failed to serve, err: %w", err)
 	}
 
 	exit := make(chan os.Signal, 1)
-	signal.Notify(exit, syscall.SIGINT, syscall.SIGTERM)
+	signal.Notify(exit, syscall.SIGINT, syscall.SIGTERM, os.Interrupt)
 
 	// shout down logic
 	<-exit

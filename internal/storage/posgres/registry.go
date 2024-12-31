@@ -3,7 +3,6 @@ package posgres
 import (
 	"context"
 	"database/sql"
-	"log"
 	"webhooker/internal/storage/api"
 )
 
@@ -40,7 +39,6 @@ type Tx interface {
 }
 
 func (r *StorageRegistry) Transaction(ctx context.Context, fn func(repo api.StorageRegistry) error) error {
-	log.Println("Transaction.Begin")
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -49,14 +47,12 @@ func (r *StorageRegistry) Transaction(ctx context.Context, fn func(repo api.Stor
 	newrepo := NewStorageRegistry(r.db, tx)
 
 	if err := fn(newrepo); err != nil {
-		log.Println("Transaction.Rollback", err.Error())
 		if err := tx.Rollback(); err != nil {
 			return err
 		}
 		return err
 	}
 
-	log.Println("Transaction.Commit")
 	if err := tx.Commit(); err != nil {
 		return err
 	}

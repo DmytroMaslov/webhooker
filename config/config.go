@@ -5,19 +5,23 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 
 	"github.com/joho/godotenv"
 )
 
 type Config struct {
-	Postgress PgCredentials
+	Postgress PgConf
 }
 
-type PgCredentials struct {
-	User     string
-	Password string
-	Host     string
-	DbName   string
+type PgConf struct {
+	User         string
+	Password     string
+	Host         string
+	DbName       string
+	MinIdle      int
+	MaxConnCount int
+	PrewarmConn  bool
 }
 
 func GetConfig() (*Config, error) {
@@ -34,17 +38,23 @@ func GetConfig() (*Config, error) {
 	pass := os.Getenv("PG_PASS")
 	host := os.Getenv("PG_HOST")
 	dbName := os.Getenv("PG_DB_NAME")
+	minIdle, _ := strconv.Atoi(os.Getenv("PG_MIN_IDLE"))
+	maxConnCount, _ := strconv.Atoi(os.Getenv("PG_MAX_CONN_COUNT"))
+	prewarmConn, _ := strconv.ParseBool(os.Getenv("PG_PREWARM_CONN"))
 
 	if user == "" && pass == "" && host == "" && dbName == "" {
 		return nil, fmt.Errorf("config fields is empty")
 	}
 
 	return &Config{
-		Postgress: PgCredentials{
-			User:     user,
-			Password: pass,
-			Host:     host,
-			DbName:   dbName,
+		Postgress: PgConf{
+			User:         user,
+			Password:     pass,
+			Host:         host,
+			DbName:       dbName,
+			MinIdle:      minIdle,
+			MaxConnCount: maxConnCount,
+			PrewarmConn:  prewarmConn,
 		},
 	}, nil
 }

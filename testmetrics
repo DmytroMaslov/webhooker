@@ -1,0 +1,79 @@
+ideas:
+- prewarm connections
+- use pgx driver in storage
+
+=====================================================
+with sql driver
+pool size 
+	const defaultMaxConns = 20
+	const defaultMinConns = 5
+	const defaultMaxConnLifetime = time.Hour
+	const defaultMaxConnIdleTime = time.Minute * 30
+
+load:
+{Freq: 10, Per: time.Second} 60 * time.Second
+
+with pool
+➜  webhooker git:(feat_add_pool) ✗ make perf-test 
+go run ./testing/performance/webhooker.go
+Latencies: 
+ - 99: 26.412646ms 
+ - 95(!): 16.781783ms 
+ - 50: 12.227503ms
+ Total: 7.505575514s
+ Max: 214.081375ms
+ Mean: 12.509292ms
+map[200:600]
+[]
+--- 4 <nil>
+➜  webhooker git:(feat_add_pool) ✗ make perf-test
+go run ./testing/performance/webhooker.go
+Latencies: 
+ - 99: 24.729563ms 
+ - 95(!): 16.480227ms 
+ - 50: 11.881165ms
+ Total: 7.063295785s
+ Max: 176.539542ms
+ Mean: 11.772159ms
+map[200:600]
+
+=====================================================
+
+with pg driver and sql in storage
+pool size 
+	const defaultMaxConns = 20
+	const defaultMinConns = 5
+	const defaultMaxConnLifetime = time.Hour
+	const defaultMaxConnIdleTime = time.Minute * 30
+
+load:
+{Freq: 10, Per: time.Second} 60 * time.Second
+
+➜  webhooker git:(feat_add_pool) ✗ make perf-test
+go run ./testing/performance/webhooker.go
+Latencies: 
+ - 99: 33.935625ms 
+ - 95(!): 17.993941ms 
+ - 50: 12.261592ms
+ Total: 7.546597131s
+ Max: 83.137459ms
+ Mean: 12.577661ms
+map[200:600]
+[]
+--- 4 <nil>
+
+=====================================================
+
+{Freq: 100, Per: time.Second} 60 * time.Second
+➜  webhooker git:(feat_add_pool) ✗ make perf-test
+go run ./testing/performance/webhooker.go
+Latencies: 
+ - 99: 83.68624ms 
+ - 95(!): 4.428994ms 
+ - 50: 2.815409ms
+ Total: 38.589960551s
+ Max: 628.639583ms
+ Mean: 6.43166ms
+map[200:6000]
+[]
+--- 4 <nil>s

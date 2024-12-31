@@ -107,6 +107,7 @@ func (e *EventStorage) GetEvents(filter *models.EventsFilter) ([]*models.Event, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to query events %w", err)
 	}
+	defer rows.Close()
 
 	var events []*models.Event
 
