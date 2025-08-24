@@ -3,7 +3,6 @@ package handlers
 import (
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"webhooker/internal/services/models"
 )
@@ -35,14 +34,14 @@ func (h *Handlers) StreamEvents(w http.ResponseWriter, r *http.Request) {
 		case event := <-eventCh:
 			eventResp := eventToEventResp(event)
 			jsonData, _ := json.Marshal(eventResp)
-			log.Printf(">>> StreamEvents. [%s] data: %s\n\n", event.OrderStatus, jsonData)
+			logger.Debug(">>> StreamEvents", "status:", event.OrderStatus, "data:", jsonData)
 			fmt.Fprintf(w, "data: %s\n\n", jsonData)
 			flusher.Flush()
 		case <-done:
-			log.Printf("(!) StreamEvents. close connection\n")
+			logger.Debug("(!) StreamEvents. close connection")
 			return
 		case err := <-errCh:
-			log.Printf("(!) StreamEvents. failed to get events stream, err: %s\n", err.Error())
+			logger.Error("(!) StreamEvents. failed to get events stream", "err:", err)
 			http.Error(w, "failed to get events stream", http.StatusInternalServerError)
 			return
 		}

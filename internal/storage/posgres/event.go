@@ -1,10 +1,13 @@
 package posgres
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
 	"webhooker/internal/services/models"
+
+	otelUtil "webhooker/internal/otel"
 
 	"github.com/lib/pq"
 )
@@ -56,7 +59,9 @@ func NewEventStorage(db *sql.DB, tx Tx) *EventStorage {
 	}
 }
 
-func (e *EventStorage) SaveEvent(event *models.Event) error {
+func (e *EventStorage) SaveEvent(ctx context.Context, event *models.Event) error {
+	_, span := otelUtil.StartSpan(ctx, "SaveEvent")
+	defer span.End()
 	var eventRow EventRow
 	eventRow.EventRowFromEvent(event)
 
@@ -74,7 +79,10 @@ func (e *EventStorage) SaveEvent(event *models.Event) error {
 	return nil
 }
 
-func (e *EventStorage) UpdateEvent(event *models.Event) error {
+func (e *EventStorage) UpdateEvent(ctx context.Context, event *models.Event) error {
+	_, span := otelUtil.StartSpan(ctx, "UpdateEvent")
+	defer span.End()
+
 	query := `UPDATE Events
 	SET EventID = $1, OrderID = $2, UserID = $3, OrderStatus = $4, IsFinal = $5, CreateAt = $6, UpdateAt = $7
 	WHERE EventID = $1`
@@ -89,7 +97,10 @@ func (e *EventStorage) UpdateEvent(event *models.Event) error {
 	return nil
 }
 
-func (e *EventStorage) GetEvents(filter *models.EventsFilter) ([]*models.Event, error) {
+func (e *EventStorage) GetEvents(ctx context.Context, filter *models.EventsFilter) ([]*models.Event, error) {
+	_, span := otelUtil.StartSpan(ctx, "GetEvents")
+	defer span.End()
+
 	query := `SELECT EventID, OrderID, UserID, OrderStatus, IsFinal, CreateAt, UpdateAt 
 	FROM Events`
 

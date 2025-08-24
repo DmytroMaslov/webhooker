@@ -1,10 +1,12 @@
 package posgres
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strings"
 	"time"
+	otelUtil "webhooker/internal/otel"
 	"webhooker/internal/services/models"
 	"webhooker/internal/storage/api"
 )
@@ -53,7 +55,10 @@ func NewOrderStorage(db *sql.DB, tx Tx) api.OrderStorage {
 	}
 }
 
-func (o *OrderStorage) GetOrder(id string) (*models.Order, error) {
+func (o *OrderStorage) GetOrder(ctx context.Context, id string) (*models.Order, error) {
+	_, span := otelUtil.StartSpan(ctx, "GetOrder")
+	defer span.End()
+
 	query := `SELECT OrderID, UserId, OrderStatus, IsFinal, CreateAt, UpdateAt 
 	FROM Orders
 	WHERE OrderID = $1`
@@ -77,7 +82,10 @@ func (o *OrderStorage) GetOrder(id string) (*models.Order, error) {
 	return orderRow.OrderRowToOrder(), nil
 }
 
-func (o *OrderStorage) SaveOrder(order *models.Order) error {
+func (o *OrderStorage) SaveOrder(ctx context.Context, order *models.Order) error {
+	_, span := otelUtil.StartSpan(ctx, "SaveOrder")
+	defer span.End()
+
 	query := `INSERT INTO Orders (OrderID, UserId, OrderStatus, IsFinal, CreateAt, UpdateAt)
 	VALUES ( $1, $2, $3, $4, $5, $6)`
 
@@ -92,7 +100,10 @@ func (o *OrderStorage) SaveOrder(order *models.Order) error {
 	return nil
 }
 
-func (o *OrderStorage) UpdateOrder(order *models.Order) error {
+func (o *OrderStorage) UpdateOrder(ctx context.Context, order *models.Order) error {
+	_, span := otelUtil.StartSpan(ctx, "UpdateOrder")
+	defer span.End()
+
 	query := `UPDATE Orders
 	SET OrderID = $1, UserId = $2, OrderStatus = $3, IsFinal = $4, CreateAt = $5, UpdateAt = $6 
 	WHERE OrderID = $1`
@@ -107,7 +118,10 @@ func (o *OrderStorage) UpdateOrder(order *models.Order) error {
 	return nil
 }
 
-func (o *OrderStorage) GetOrders(filter *models.OrderFilter) ([]*models.Order, error) {
+func (o *OrderStorage) GetOrders(ctx context.Context, filter *models.OrderFilter) ([]*models.Order, error) {
+	_, span := otelUtil.StartSpan(ctx, "GetOrders")
+	defer span.End()
+
 	query := `SELECT OrderID, UserId, OrderStatus, IsFinal, CreateAt, UpdateAt 
 	FROM Orders`
 

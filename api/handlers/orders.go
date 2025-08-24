@@ -3,12 +3,17 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
+	logUtil "webhooker/internal/logger"
+	otelUtil "webhooker/internal/otel"
 	"webhooker/internal/services"
 	"webhooker/internal/services/models"
+)
+
+var (
+	logger = logUtil.LoggerWithPrefix("handlers")
 )
 
 type OrderResp struct {
@@ -32,6 +37,8 @@ func orderToOrderResp(order *models.Order) OrderResp {
 }
 
 func (h *Handlers) GetOrders(w http.ResponseWriter, r *http.Request) {
+	ctx, span := otelUtil.StartSpan(r.Context(), "Handlers. GetOrders")
+	defer span.End()
 	// status
 	statusStr := r.URL.Query().Get("status")
 	var statuses []string
@@ -109,7 +116,7 @@ func (h *Handlers) GetOrders(w http.ResponseWriter, r *http.Request) {
 		sortOrder = &s
 	}
 
-	orders, err := h.order.GetOrders(&models.OrderFilter{
+	orders, err := h.order.GetOrders(ctx, &models.OrderFilter{
 		Status:    statuses,
 		UserID:    userId,
 		Limit:     limit,
@@ -132,7 +139,7 @@ func (h *Handlers) GetOrders(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		log.Printf("failed to get orders err: %s", err.Error())
+		logger.Error("failed to get orders", "err:")
 		http.Error(w, "error", http.StatusInternalServerError)
 		return
 	}

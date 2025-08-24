@@ -3,12 +3,16 @@ package services
 import (
 	"context"
 	"fmt"
-	"log"
+	logUtil "webhooker/internal/logger"
 	"webhooker/internal/queue/inmemory"
 	"webhooker/internal/schedule/delay"
 	"webhooker/internal/services/models"
 	"webhooker/internal/storage/api"
+
+	otelUtil "webhooker/internal/otel"
 )
+
+var logger = logUtil.LoggerWithPrefix("webhook_service")
 
 type WebhookService struct {
 	storageRegistry api.StorageRegistry
@@ -24,7 +28,7 @@ func NewWebhookService(broker *inmemory.Broker, delay *delay.Delay, storageRegis
 	}
 }
 
-func (s *WebhookService) SaveEvent(event *models.Event) error {
+func (s *WebhookService) SaveEvent(ctx context.Context, event *models.Event) error {
 	if _, ok := models.StatusPriority[event.OrderStatus]; !ok {
 		return fmt.Errorf("unsupported status")
 	}
@@ -32,13 +36,13 @@ func (s *WebhookService) SaveEvent(event *models.Event) error {
 	// get event by id
 	// if already exist: models.ErrAlreadyExist
 
-	order, err := s.storageRegistry.OrderStorage().GetOrder(event.OrderID)
+	order, err := s.storageRegistry.OrderStorage().GetOrder(ctx, event.OrderID)
 	if err != nil {
 		return err
 	}
 
 	// here retrieve only event status, put them in map
-	events, err := s.storageRegistry.EventStorage().GetEvents(&models.EventsFilter{OrderID: &event.OrderID})
+	events, err := s.storageRegistry.EventStorage().GetEvents(ctx, &models.EventsFilter{OrderID: &event.OrderID})
 	if err != nil {
 		return err
 	}
@@ -88,7 +92,7 @@ func (s *WebhookService) SaveEvent(event *models.Event) error {
 	}
 
 	if event.OrderStatus == models.DoneStatus {
-		s.processWithDelay(event)
+		s.processWithDelay(ctx, event)
 	}
 
 	if event.OrderStatus == models.RefundStatus {
@@ -104,17 +108,17 @@ func (s *WebhookService) SaveEvent(event *models.Event) error {
 		}
 	}
 
+	// save event and order in db
+	s.processTX(ctx, event, order)
+
 	// publish message in queue
 	s.broker.Publish(event.OrderID, event)
-
-	// save event and order in db
-	s.processTX(event, order)
 	return nil
 }
 
-func (s *WebhookService) processTX(event *models.Event, order *models.Order) error {
-	return s.storageRegistry.Transaction(context.TODO(), func(txRepo api.StorageRegistry) error {
-		err := txRepo.EventStorage().SaveEvent(event)
+func (s *WebhookService) processTX(ctx context.Context, event *models.Event, order *models.Order) error {
+	return s.storageRegistry.Transaction(ctx, func(txRepo api.StorageRegistry) error {
+		err := txRepo.EventStorage().SaveEvent(ctx, event)
 		if err != nil {
 			return fmt.Errorf("failed to process err %w", err)
 		}
@@ -128,7 +132,7 @@ func (s *WebhookService) processTX(event *models.Event, order *models.Order) err
 
 		// save new order
 		if order.ID == "" {
-			err := txRepo.OrderStorage().SaveOrder(&models.Order{
+			err := txRepo.OrderStorage().SaveOrder(ctx, &models.Order{
 				ID:       event.OrderID,
 				UserID:   event.UserID,
 				Status:   event.OrderStatus,
@@ -141,7 +145,7 @@ func (s *WebhookService) processTX(event *models.Event, order *models.Order) err
 			}
 		} else {
 			// update existing one
-			err := txRepo.OrderStorage().UpdateOrder(&models.Order{
+			err := txRepo.OrderStorage().UpdateOrder(ctx, &models.Order{
 				ID:       order.ID,
 				UserID:   order.UserID,
 				Status:   event.OrderStatus,
@@ -202,12 +206,14 @@ func (s *WebhookService) processTX(event *models.Event, order *models.Order) err
 		return nil
 	}
 */
-func (s *WebhookService) processWithDelay(event *models.Event) {
+func (s *WebhookService) processWithDelay(ctx context.Context, event *models.Event) {
 	e := *event // to avoid data race
+	ctx, span := otelUtil.StartSpan(ctx, "processWithDelay")
+	defer span.End()
 	fn := func() {
-		order, err := s.storageRegistry.OrderStorage().GetOrder(event.OrderID)
+		order, err := s.storageRegistry.OrderStorage().GetOrder(ctx, event.OrderID)
 		if err != nil {
-			log.Printf("failed to change order status after cooldown, orderID %s, err:%s", event.OrderID, err.Error())
+			logger.Error("failed to change order status after cooldown, orderID %s, err:%s", event.OrderID, err.Error())
 			return
 		}
 		if order.IsFinal {
@@ -219,17 +225,17 @@ func (s *WebhookService) processWithDelay(event *models.Event) {
 
 		// update order in db
 		order.IsFinal = true
-		err = s.storageRegistry.OrderStorage().UpdateOrder(order)
+		err = s.storageRegistry.OrderStorage().UpdateOrder(ctx, order)
 		if err != nil {
-			log.Printf("failed to update order after cooldown, orderID %s, err:%s", event.OrderID, err.Error())
+			logger.Error("failed to update order after cooldown, orderID %s, err:%s", event.OrderID, err.Error())
 		}
 
 		// update chinazes to final state
-		err = s.storageRegistry.EventStorage().UpdateEvent(event)
+		err = s.storageRegistry.EventStorage().UpdateEvent(ctx, event)
 		if err != nil {
-			log.Printf("failed to update event after cooldown, eventID %s, err:%s", event.EventID, err.Error())
+			logger.Error("failed to update event after cooldown, eventID %s, err:%s", event.EventID, err.Error())
 		}
-		log.Printf("change order_id: %s and event_id: %s to final", event.EventID, event.OrderID)
+		logger.Info("change order_id: %s and event_id: %s to final", event.EventID, event.OrderID)
 	}
 
 	go s.delay.AddJobFn(e.OrderID, fn, models.CooldownTime)

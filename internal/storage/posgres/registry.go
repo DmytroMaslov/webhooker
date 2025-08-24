@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"webhooker/internal/storage/api"
+
+	otelUtil "webhooker/internal/otel"
 )
 
 type StorageRegistry struct {
@@ -52,7 +54,8 @@ func (r *StorageRegistry) Transaction(ctx context.Context, fn func(repo api.Stor
 		}
 		return err
 	}
-
+	_, span := otelUtil.StartSpan(ctx, "Transaction.Commit")
+	defer span.End()
 	if err := tx.Commit(); err != nil {
 		return err
 	}

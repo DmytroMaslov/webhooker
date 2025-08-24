@@ -3,7 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
-	"log"
+
 	"sort"
 	"time"
 	"webhooker/internal/queue/inmemory"
@@ -32,7 +32,7 @@ func NewStreamService(event *posgres.EventStorage, order *posgres.OrderStorage, 
 }
 
 func (s *WebhookService) GetEventStream(ctx context.Context, orderId string) (chan *models.Event, chan bool, chan error) {
-	log.Printf("in GetEventStream\n")
+	logger.Info("in GetEventStream")
 	eventsCh := make(chan *models.Event)
 	doneCh := make(chan bool)
 	errCh := make(chan error)
@@ -42,7 +42,7 @@ func (s *WebhookService) GetEventStream(ctx context.Context, orderId string) (ch
 		defer close(doneCh)
 		defer close(errCh)
 
-		order, err := s.storageRegistry.OrderStorage().GetOrder(orderId)
+		order, err := s.storageRegistry.OrderStorage().GetOrder(ctx, orderId)
 		if err != nil {
 			errCh <- fmt.Errorf("failed to get order %w", err)
 			return
@@ -52,7 +52,7 @@ func (s *WebhookService) GetEventStream(ctx context.Context, orderId string) (ch
 			order.ID = orderId
 		}
 
-		events, err := s.storageRegistry.EventStorage().GetEvents(&models.EventsFilter{OrderID: &orderId})
+		events, err := s.storageRegistry.EventStorage().GetEvents(ctx, &models.EventsFilter{OrderID: &orderId})
 		if err != nil {
 			errCh <- fmt.Errorf("failed to get events %w", err)
 			return
@@ -65,7 +65,7 @@ func (s *WebhookService) GetEventStream(ctx context.Context, orderId string) (ch
 		for {
 			select {
 			case <-time.After(waitTime):
-				log.Printf("time.After %fs. in Stream\n", waitTime.Seconds())
+				logger.Info("time.After in Stream", "time:", waitTime.Seconds())
 				if !es.isActive {
 					doneCh <- true
 					return
@@ -99,14 +99,14 @@ type EventStream struct {
 
 // maybe move in Stream()
 func (es *EventStream) CleanUp() {
-	log.Printf("in CleanUp\n")
+	logger.Info("in CleanUp")
 	close(es.eventCh)
 	close(es.doneCh)
 	es.broker.UnSubscribe(es.clientID, es.order.ID)
 }
 
 func NewEventStream(order *models.Order, events []*models.Event, br *inmemory.Broker) *EventStream {
-	log.Printf("in NewEventStream\n")
+	logger.Info("in NewEventStream")
 	return &EventStream{
 		broker:   br,
 		order:    order,
@@ -118,7 +118,7 @@ func NewEventStream(order *models.Order, events []*models.Event, br *inmemory.Br
 }
 
 func (es *EventStream) Stream() {
-	log.Printf("in Stream\n")
+	logger.Info("in Stream\n")
 
 	// check if we can stream all data from db
 	if es.order.IsFinal && isReadyForFinalStream(es.events) {

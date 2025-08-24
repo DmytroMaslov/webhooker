@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"testing"
 	"webhooker/internal/services/models"
 
@@ -47,7 +48,7 @@ func Test_GetOrders(t *testing.T) {
 			},
 			prepare: func(r *apiMock.MockStorageRegistry, o *apiMock.MockOrderStorage) {
 				r.EXPECT().OrderStorage().Return(o)
-				o.EXPECT().GetOrders(&models.OrderFilter{
+				o.EXPECT().GetOrders(context.TODO(), &models.OrderFilter{
 					Status:    statusDone,
 					UserID:    &userID,
 					Limit:     &limitFive,
@@ -65,7 +66,7 @@ func Test_GetOrders(t *testing.T) {
 			},
 			prepare: func(r *apiMock.MockStorageRegistry, o *apiMock.MockOrderStorage) {
 				r.EXPECT().OrderStorage().Return(o)
-				o.EXPECT().GetOrders(&models.OrderFilter{
+				o.EXPECT().GetOrders(context.TODO(), &models.OrderFilter{
 					IsFinal:   &isFinal,
 					Limit:     &defLimit,
 					Offset:    &defOffset,
@@ -96,7 +97,7 @@ func Test_GetOrders(t *testing.T) {
 				reg: regMock,
 			}
 
-			res, err := s.GetOrders(tc.args)
+			res, err := s.GetOrders(context.TODO(), tc.args)
 			assert.Equal(t, tc.exp, res)
 			assert.Equal(t, tc.expErr, err)
 		})

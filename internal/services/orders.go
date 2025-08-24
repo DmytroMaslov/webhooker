@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"webhooker/internal/services/models"
 	"webhooker/internal/storage/api"
@@ -29,7 +30,7 @@ var (
 	ErrUnsupportedStatus = errors.New("unsupported status")
 )
 
-func (s *OrderService) GetOrders(filter *models.OrderFilter) ([]*models.Order, error) {
+func (s *OrderService) GetOrders(ctx context.Context, filter *models.OrderFilter) ([]*models.Order, error) {
 	if filter.IsFinal == nil && filter.Status == nil {
 		return nil, ErrFilterStatus
 	}
@@ -72,5 +73,5 @@ func (s *OrderService) GetOrders(filter *models.OrderFilter) ([]*models.Order, e
 		SortBy:    &sortBy,
 		SortOrder: &sortOrder,
 	}
-	return s.reg.OrderStorage().GetOrders(orderFilter)
+	return s.reg.OrderStorage().GetOrders(ctx, orderFilter)
 }

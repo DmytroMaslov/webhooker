@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS Events;
+DROP INDEX IF EXISTS events_orderid;

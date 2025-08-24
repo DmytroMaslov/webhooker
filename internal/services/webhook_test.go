@@ -1,8 +1,8 @@
 package services
 
 import (
+	"context"
 	"fmt"
-	"log"
 	"testing"
 	"time"
 	"webhooker/config"
@@ -31,7 +31,7 @@ func BenchmarkSaveEventInTX(b *testing.B) {
 
 	dbClient, err := posgres.NewPgClient(creds)
 	if err != nil {
-		log.Fatal("failed to create db client %w", err)
+		b.Fatal("failed to create db client %w", err)
 	}
 
 	truncateOrders := `TRUNCATE TABLE orders`
@@ -59,7 +59,7 @@ func BenchmarkSaveEventInTX(b *testing.B) {
 			CreateAt:    time.Time{},
 			UpdateAt:    time.Time{},
 		}
-		err := ws.SaveEvent(event)
+		err := ws.SaveEvent(context.TODO(), event)
 		assert.NoError(b, err)
 	}
 }
@@ -99,7 +99,7 @@ func BenchmarkSaveEventInTXwithMocks(b *testing.B) {
 		mock.ExpectExec(`INSERT INTO Orders \(OrderID, UserId, OrderStatus, IsFinal, CreateAt, UpdateAt\) VALUES \( \$1, \$2, \$3, \$4, \$5, \$6\)`).WithArgs(event.OrderID, event.UserID, event.OrderStatus, event.IsFinal, event.CreateAt, event.UpdateAt).WillReturnResult(sqlmock.NewResult(1, 1))
 		mock.ExpectCommit()
 
-		err := ws.SaveEvent(event)
+		err := ws.SaveEvent(context.TODO(), event)
 		assert.NoError(b, err)
 	}
 }
@@ -137,7 +137,7 @@ func Test_SaveEventInTXwithMocks(t *testing.T) {
 	mock.ExpectExec(`INSERT INTO Orders \(OrderID, UserId, OrderStatus, IsFinal, CreateAt, UpdateAt\) VALUES \( \$1, \$2, \$3, \$4, \$5, \$6\)`).WithArgs(event.OrderID, event.UserID, event.OrderStatus, event.IsFinal, event.CreateAt, event.UpdateAt).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 
-	err = ws.SaveEvent(event)
+	err = ws.SaveEvent(context.TODO(), event)
 	assert.NoError(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }

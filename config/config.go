@@ -3,15 +3,19 @@ package config
 import (
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"strconv"
+
+	"webhooker/internal/logger"
 
 	"github.com/joho/godotenv"
 )
 
+var log = logger.LoggerWithPrefix("config")
+
 type Config struct {
 	Postgress PgConf
+	Logger    Logger
 }
 
 type PgConf struct {
@@ -24,11 +28,15 @@ type PgConf struct {
 	PrewarmConn  bool
 }
 
+type Logger struct {
+	FileName string
+}
+
 func GetConfig() (*Config, error) {
 	err := godotenv.Load()
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			log.Println("INFO: .env file not found, using env variables")
+			log.Info(".env file not found, using env variables")
 		} else {
 			return nil, fmt.Errorf("failed to load .env file: %w", err)
 		}
@@ -46,6 +54,8 @@ func GetConfig() (*Config, error) {
 		return nil, fmt.Errorf("config fields is empty")
 	}
 
+	filename := os.Getenv("APP_LOG_FILE")
+
 	return &Config{
 		Postgress: PgConf{
 			User:         user,
@@ -55,6 +65,9 @@ func GetConfig() (*Config, error) {
 			MinIdle:      minIdle,
 			MaxConnCount: maxConnCount,
 			PrewarmConn:  prewarmConn,
+		},
+		Logger: Logger{
+			FileName: filename,
 		},
 	}, nil
 }

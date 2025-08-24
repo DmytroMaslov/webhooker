@@ -6,8 +6,7 @@ import (
 	"fmt"
 	"runtime"
 	"webhooker/config"
-
-	"log"
+	logUtil "webhooker/internal/logger"
 
 	_ "github.com/lib/pq"
 )
@@ -17,6 +16,8 @@ const (
 	gpxName    = "pgx"
 	sslMode    = "disable"
 )
+
+var logger = logUtil.LoggerWithPrefix("postgres")
 
 type PgClient struct {
 	Client *sql.DB
@@ -37,12 +38,13 @@ func NewPgClient(cfg *config.PgConf) (*PgClient, error) {
 
 	if cfg.PrewarmConn {
 		cores := runtime.NumCPU()
-		log.Printf("Prewarming connections for %d cores\n", cores)
+		logger.Info("prewarming connections for cores", "number:", cores)
 		for i := 0; i < cores; i++ {
 			go func() {
 				c, err := db.Conn(context.Background())
 				if err != nil {
-					log.Printf("failed to get connection from pool: %s\n", err.Error())
+					logger.Info("failed to get connection from pool", "err:", err)
+					return
 				}
 				c.Close()
 			}()

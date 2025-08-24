@@ -1,6 +1,7 @@
 package posgres
 
 import (
+	"context"
 	"testing"
 	"time"
 	"webhooker/internal/services/models"
@@ -35,7 +36,7 @@ func Test_GetOrder(t *testing.T) {
 
 	storage := OrderStorage{tx: db}
 
-	order, err := storage.GetOrder(expOrder.ID)
+	order, err := storage.GetOrder(context.TODO(), expOrder.ID)
 	assert.Nil(t, err)
 	assert.Equal(t, expOrder, order)
 }

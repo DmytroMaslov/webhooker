@@ -23,11 +23,15 @@ RUN go build -ldflags="-s -w" -o /app/webhooker ./cmd/main.go
 FROM alpine
 
 RUN apk update --no-cache
+RUN apk update --no-cache && apk add --no-cache runit
+
+RUN mkdir -p /etc/sv/runit/webhooker
+COPY ./dockers/webhooker/runit /etc/sv/runit/webhooker
+RUN chmod -R +x /etc/sv/runit/webhooker
+RUN ln -s /etc/sv/runit/webhooker /etc/service/webhooker
 
 ENV TZ America/New_York
 
-WORKDIR /app
+COPY --from=builder /app/webhooker /usr/sbin/webhooker
 
-COPY --from=builder /app/webhooker /app/webhooker
-
-CMD /app/webhooker
+ENTRYPOINT ["/usr/sbin/runsvdir", "-P", "/etc/service"]

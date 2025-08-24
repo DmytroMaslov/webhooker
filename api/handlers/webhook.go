@@ -1,13 +1,18 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	_ "net/http/pprof"
 	"time"
 	"webhooker/internal/services/models"
+
+	otelUtil "webhooker/internal/otel"
+
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type WebhookEvent struct {
@@ -20,35 +25,48 @@ type WebhookEvent struct {
 }
 
 func (h *Handlers) ReceiveWebhook(w http.ResponseWriter, r *http.Request) {
+	ctx, span := otelUtil.StartSpan(context.TODO(), "receive-webhook")
+	defer span.End()
+
 	var webhookEvent WebhookEvent
 	dec := json.NewDecoder(r.Body)
 	err := dec.Decode(&webhookEvent)
 	if err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
+		handleError(w, err, "bad request", http.StatusBadRequest, span)
 		return
 	}
 
 	event, err := webhookToEvent(&webhookEvent)
 	if err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
+		handleError(w, err, "bad request", http.StatusBadRequest, span)
 		return
 	}
 
-	err = h.stream.SaveEvent(event)
+	err = h.stream.SaveEvent(ctx, event)
 	if err != nil {
 		if errors.Is(err, models.ErrAlreadyExist) {
-			http.Error(w, "", http.StatusConflict)
+			logger.Warn("event already exist", "event_id:", event.EventID)
+			handleError(w, err, "", http.StatusConflict, span)
 			return
 		}
 		if errors.Is(err, models.ErrAfterFinal) {
-			http.Error(w, "", http.StatusGone)
+			logger.Warn("event after final", "event_id:", event.EventID)
+			handleError(w, err, "", http.StatusGone, span)
 			return
 		}
-		log.Printf("failed to save event: %s", err)
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		logger.Error("failed to save event", "err:", err)
+		handleError(w, err, "internal server error", http.StatusInternalServerError, span)
 		return
 	}
+	logger.Debug("event saved", "event_id:", event.EventID)
 	w.WriteHeader(http.StatusOK)
+}
+
+func handleError(w http.ResponseWriter, err error, errMsg string, code uint, span trace.Span) {
+	span.RecordError(err)
+	span.SetStatus(codes.Error, err.Error())
+
+	http.Error(w, errMsg, int(code))
 }
 
 func webhookToEvent(w *WebhookEvent) (*models.Event, error) {

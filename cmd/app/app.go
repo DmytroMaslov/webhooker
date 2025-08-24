@@ -9,10 +9,16 @@ import (
 	"webhooker/api"
 	"webhooker/api/handlers"
 	"webhooker/config"
+	loggerUtil "webhooker/internal/logger"
+	"webhooker/internal/otel"
 	"webhooker/internal/queue/inmemory"
 	"webhooker/internal/schedule/delay"
 	"webhooker/internal/services"
 	"webhooker/internal/storage/posgres"
+)
+
+var (
+	logger = loggerUtil.LoggerWithPrefix("app")
 )
 
 type App struct {
@@ -20,8 +26,15 @@ type App struct {
 }
 
 func (a *App) Run() {
-	log.Printf("App started\n")
-	log.Printf("And wait for...\n")
+
+	logger.Info("App started")
+	logger.Info("And wait for...")
+
+	otel, err := otel.NewOtel()
+	if err != nil {
+		log.Fatalf("failed to create otel, %s", err)
+	}
+	logger.Info("Otel created")
 
 	dbClient, err := posgres.NewPgClient(&a.Config.Postgress)
 	if err != nil {
@@ -56,13 +69,25 @@ func (a *App) Run() {
 
 	err = server.Shutdown(context.Background())
 	if err != nil {
-		log.Printf("failed to stop server, err: %s", err)
+		logger.Error("failed to stop server", "err:", err)
 	}
 
 	<-delay.GracefulExit()
 
 	err = dbClient.Close()
 	if err != nil {
-		log.Printf("failed to close db connection, err: %s", err)
+		logger.Error("failed to close db connection", "err:", err)
 	}
+
+	err = otel.Shutdown(context.Background())
+	if err != nil {
+		logger.Error("failed to close otel", "err:", err)
+	}
+
+	// err = loggerUtil.CloseFileLogger()
+	// if err != nil {
+	// 	log.Printf("failed to close logger, err: %s", err)
+	// }
+
+	logger.Info("App stopped")
 }

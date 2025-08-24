@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -45,17 +46,60 @@ func main() {
 func generateNtargets(n int) []vegeta.Target {
 	var targets []vegeta.Target
 	for i := 0; i < n; i++ {
-		body := []byte(fmt.Sprintf(`{
-	"event_id": "%d",
-	"order_id": "%d",
-	"user_id": "10",
-	"order_status": "cool_order_created",
-	"created_at": "2019-01-01T00:00:00Z",
-	"updated_at":"2019-01-01T00:00:00Z"
-}`, i+10, i+10))
-		targets = append(targets, vegeta.Target{Method: "POST", URL: "http://localhost:8080/webhooks/payments/orders", Body: body})
+		succesfulFlowForUser := generateSuccessfulFlow(i)
+		targets = append(targets, succesfulFlowForUser...)
 	}
 	return targets
+}
+
+type Event struct {
+	EventID     string `json:"event_id"`
+	OrderID     string `json:"order_id"`
+	UserID      string `json:"user_id"`
+	OrderStatus string `json:"order_status"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+func (e Event) Byte() []byte {
+	b, err := json.Marshal(e)
+	if err != nil {
+		log.Fatalf("failed to marshal event: %v", err)
+	}
+	return b
+}
+
+func generateSuccessfulFlow(userID int) []vegeta.Target {
+	var successfulFlow []vegeta.Target
+	createTime := time.Now()
+	// cool_order_created
+	successfulFlow = append(successfulFlow,
+		vegeta.Target{Method: "POST", URL: "http://localhost:8080/webhooks/payments/orders",
+			Body: getEvent(userID, "cool_order_created", createTime, createTime.Add(time.Millisecond*1)).Byte()})
+	// sbu_verification_pending
+	successfulFlow = append(successfulFlow,
+		vegeta.Target{Method: "POST", URL: "http://localhost:8080/webhooks/payments/orders",
+			Body: getEvent(userID, "sbu_verification_pending", createTime, createTime.Add(time.Millisecond*2)).Byte()})
+	// confirmed_by_mayor
+	successfulFlow = append(successfulFlow,
+		vegeta.Target{Method: "POST", URL: "http://localhost:8080/webhooks/payments/orders",
+			Body: getEvent(userID, "confirmed_by_mayor", createTime, createTime.Add(time.Millisecond*3)).Byte()})
+	// chinazes
+	successfulFlow = append(successfulFlow,
+		vegeta.Target{Method: "POST", URL: "http://localhost:8080/webhooks/payments/orders",
+			Body: getEvent(userID, "chinazes", createTime, createTime.Add(time.Millisecond*4)).Byte()})
+	return successfulFlow
+}
+
+func getEvent(userID int, status string, createTime, updateTime time.Time) Event {
+	return Event{
+		EventID:     fmt.Sprintf("event_%s_%d", status, userID),
+		OrderID:     fmt.Sprintf("order_%d", userID),
+		UserID:      fmt.Sprintf("%d", userID),
+		OrderStatus: status,
+		CreatedAt:   createTime.Format(time.RFC3339),
+		UpdatedAt:   updateTime.Format(time.RFC3339),
+	}
 }
 
 func cleanDB() error {

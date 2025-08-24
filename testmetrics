@@ -77,3 +77,35 @@ Latencies:
 map[200:6000]
 []
 --- 4 <nil>s
+
+Dasboerd 19908
+10826
+
+
+4 events
+cool_order_created, sbu_verification_pending, confirmed_by_mayor, chinazes
+rate := vegeta.Rate{Freq: 100, Per: time.Second}
+duration := 60 * time.Second
+
+Latencies: 
+ - 99: 76.793776ms 
+ - 95(!): 10.246015ms 
+ - 50: 3.637896ms
+ Total: 40.987012094s
+ Max: 457.150208ms
+ Mean: 6.831168ms
+map[200:6000]
+[]
+--- 4 <nil>
+
+change to stdout instead file
+Latencies: 
+ - 99: 63.446133ms 
+ - 95(!): 6.899207ms 
+ - 50: 2.99805ms
+ Total: 34.6782648s
+ Max: 606.977541ms
+ Mean: 5.77971ms
+map[200:6000]
+[]
+--- 4 <nil>

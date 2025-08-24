@@ -42,61 +42,61 @@ func (m *MockOrderStorage) EXPECT() *MockOrderStorageMockRecorder {
 }
 
 // GetOrder mocks base method.
-func (m *MockOrderStorage) GetOrder(arg0 string) (*models.Order, error) {
+func (m *MockOrderStorage) GetOrder(arg0 context.Context, arg1 string) (*models.Order, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetOrder", arg0)
+	ret := m.ctrl.Call(m, "GetOrder", arg0, arg1)
 	ret0, _ := ret[0].(*models.Order)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetOrder indicates an expected call of GetOrder.
-func (mr *MockOrderStorageMockRecorder) GetOrder(arg0 any) *gomock.Call {
+func (mr *MockOrderStorageMockRecorder) GetOrder(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOrder", reflect.TypeOf((*MockOrderStorage)(nil).GetOrder), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOrder", reflect.TypeOf((*MockOrderStorage)(nil).GetOrder), arg0, arg1)
 }
 
 // GetOrders mocks base method.
-func (m *MockOrderStorage) GetOrders(arg0 *models.OrderFilter) ([]*models.Order, error) {
+func (m *MockOrderStorage) GetOrders(arg0 context.Context, arg1 *models.OrderFilter) ([]*models.Order, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetOrders", arg0)
+	ret := m.ctrl.Call(m, "GetOrders", arg0, arg1)
 	ret0, _ := ret[0].([]*models.Order)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetOrders indicates an expected call of GetOrders.
-func (mr *MockOrderStorageMockRecorder) GetOrders(arg0 any) *gomock.Call {
+func (mr *MockOrderStorageMockRecorder) GetOrders(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOrders", reflect.TypeOf((*MockOrderStorage)(nil).GetOrders), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOrders", reflect.TypeOf((*MockOrderStorage)(nil).GetOrders), arg0, arg1)
 }
 
 // SaveOrder mocks base method.
-func (m *MockOrderStorage) SaveOrder(arg0 *models.Order) error {
+func (m *MockOrderStorage) SaveOrder(arg0 context.Context, arg1 *models.Order) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SaveOrder", arg0)
+	ret := m.ctrl.Call(m, "SaveOrder", arg0, arg1)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // SaveOrder indicates an expected call of SaveOrder.
-func (mr *MockOrderStorageMockRecorder) SaveOrder(arg0 any) *gomock.Call {
+func (mr *MockOrderStorageMockRecorder) SaveOrder(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveOrder", reflect.TypeOf((*MockOrderStorage)(nil).SaveOrder), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveOrder", reflect.TypeOf((*MockOrderStorage)(nil).SaveOrder), arg0, arg1)
 }
 
 // UpdateOrder mocks base method.
-func (m *MockOrderStorage) UpdateOrder(arg0 *models.Order) error {
+func (m *MockOrderStorage) UpdateOrder(arg0 context.Context, arg1 *models.Order) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateOrder", arg0)
+	ret := m.ctrl.Call(m, "UpdateOrder", arg0, arg1)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // UpdateOrder indicates an expected call of UpdateOrder.
-func (mr *MockOrderStorageMockRecorder) UpdateOrder(arg0 any) *gomock.Call {
+func (mr *MockOrderStorageMockRecorder) UpdateOrder(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateOrder", reflect.TypeOf((*MockOrderStorage)(nil).UpdateOrder), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateOrder", reflect.TypeOf((*MockOrderStorage)(nil).UpdateOrder), arg0, arg1)
 }
 
 // MockEventStorage is a mock of EventStorage interface.
@@ -123,46 +123,46 @@ func (m *MockEventStorage) EXPECT() *MockEventStorageMockRecorder {
 }
 
 // GetEvents mocks base method.
-func (m *MockEventStorage) GetEvents(arg0 *models.EventsFilter) ([]*models.Event, error) {
+func (m *MockEventStorage) GetEvents(arg0 context.Context, arg1 *models.EventsFilter) ([]*models.Event, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetEvents", arg0)
+	ret := m.ctrl.Call(m, "GetEvents", arg0, arg1)
 	ret0, _ := ret[0].([]*models.Event)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
 // GetEvents indicates an expected call of GetEvents.
-func (mr *MockEventStorageMockRecorder) GetEvents(arg0 any) *gomock.Call {
+func (mr *MockEventStorageMockRecorder) GetEvents(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEvents", reflect.TypeOf((*MockEventStorage)(nil).GetEvents), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetEvents", reflect.TypeOf((*MockEventStorage)(nil).GetEvents), arg0, arg1)
 }
 
 // SaveEvent mocks base method.
-func (m *MockEventStorage) SaveEvent(arg0 *models.Event) error {
+func (m *MockEventStorage) SaveEvent(arg0 context.Context, arg1 *models.Event) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SaveEvent", arg0)
+	ret := m.ctrl.Call(m, "SaveEvent", arg0, arg1)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // SaveEvent indicates an expected call of SaveEvent.
-func (mr *MockEventStorageMockRecorder) SaveEvent(arg0 any) *gomock.Call {
+func (mr *MockEventStorageMockRecorder) SaveEvent(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveEvent", reflect.TypeOf((*MockEventStorage)(nil).SaveEvent), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SaveEvent", reflect.TypeOf((*MockEventStorage)(nil).SaveEvent), arg0, arg1)
 }
 
 // UpdateEvent mocks base method.
-func (m *MockEventStorage) UpdateEvent(arg0 *models.Event) error {
+func (m *MockEventStorage) UpdateEvent(arg0 context.Context, arg1 *models.Event) error {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "UpdateEvent", arg0)
+	ret := m.ctrl.Call(m, "UpdateEvent", arg0, arg1)
 	ret0, _ := ret[0].(error)
 	return ret0
 }
 
 // UpdateEvent indicates an expected call of UpdateEvent.
-func (mr *MockEventStorageMockRecorder) UpdateEvent(arg0 any) *gomock.Call {
+func (mr *MockEventStorageMockRecorder) UpdateEvent(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateEvent", reflect.TypeOf((*MockEventStorage)(nil).UpdateEvent), arg0)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateEvent", reflect.TypeOf((*MockEventStorage)(nil).UpdateEvent), arg0, arg1)
 }
 
 // MockStorageRegistry is a mock of StorageRegistry interface.

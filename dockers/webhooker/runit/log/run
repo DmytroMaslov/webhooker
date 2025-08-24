@@ -1,0 +1,6 @@
+#!/bin/sh
+LOG_FOLDER=/volumes/logs/webhooker
+mkdir -p $LOG_FOLDER
+exec svlogd $LOG_FOLDER 2>&1
+
+# ln -rs ${LOG_FOLDER}/current /var/log/webhooker.log

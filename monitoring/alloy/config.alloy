@@ -1,0 +1,115 @@
+ local.file_match "webhooker_logs" {
+     path_targets = [{"__path__" = "/tmp/containers/logs/webhooker/current"}]
+     sync_period = "5s"
+ }
+
+loki.source.file "webhooker_logs" {
+    targets    = local.file_match.webhooker_logs.targets
+    forward_to = [loki.process.add_component_label.receiver]
+    tail_from_end = true
+  }
+
+loki.process "add_component_label"{
+    stage.logfmt{
+        mapping = {
+            "prefix" = "prefix",
+            "level" = "level",
+        }
+    }
+
+    stage.labels{
+        values = {
+            "prefix" = "",
+            "level" = "",
+        }
+    }
+
+    forward_to = [loki.relabel.add_static_webhooker_label.receiver]
+}
+
+loki.relabel "add_static_webhooker_label" {
+    forward_to = [loki.write.grafana_loki.receiver]
+
+    rule {
+        target_label = "service"
+        replacement  = "webhooker"
+    }
+}
+
+
+// loki.process "filter_logs" {
+//     stage.drop {
+//         source = ""
+//         expression  = ".*Connection closed by authenticating user root"
+//         drop_counter_reason = "noisy"
+//       }
+//     forward_to = [loki.write.grafana_loki.receiver]
+//     }
+
+loki.write "grafana_loki" {
+    endpoint {
+      url = "http://loki:3100/loki/api/v1/push"
+
+      // basic_auth {
+      //  username = "admin"
+      //  password = "admin"
+      // }
+    }
+  }
+
+
+prometheus.exporter.cadvisor "cadvisor_exporter" {
+    store_container_labels = true
+    docker_only = true
+}
+
+prometheus.scrape "cadvisor_scraper" {
+  targets    = prometheus.exporter.cadvisor.cadvisor_exporter.targets
+  forward_to = [ prometheus.remote_write.prom_write.receiver ]
+}
+
+prometheus.scrape "web_scraper" {
+    targets = [
+    {"__address__" = "webhooker:8080", "instance" = "webhooker"},
+  ]
+  forward_to = [ prometheus.remote_write.prom_write.receiver ]
+}
+
+prometheus.remote_write "prom_write" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}
+
+// tempo
+
+otelcol.receiver.otlp "default" {
+  http {}
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+
+  output {
+    traces  = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces  = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+    client {
+        endpoint = "tempo:4317"
+        tls {
+        insecure             = true
+        insecure_skip_verify = true
+    }
+    }
+    
+}
+
+// prometheus
+
