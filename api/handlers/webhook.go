@@ -11,12 +11,12 @@ import (
 )
 
 type WebhookEvent struct {
-	EventID     string `json:"event_id"`
-	OrderID     string `json:"order_id"`
-	UserID      string `json:"user_id"`
-	OrderStatus string `json:"order_status"`
-	UpdateAt    string `json:"updated_at"`
-	CreateAt    string `json:"created_at"`
+	EventID     string `json:"event_id" validate:"required"`
+	OrderID     string `json:"order_id" validate:"required"`
+	UserID      string `json:"user_id" validate:"required"`
+	OrderStatus string `json:"order_status" validate:"required"`
+	UpdateAt    string `json:"updated_at" validate:"required,datetime=2006-01-02T15:04:05Z07:00"`
+	CreateAt    string `json:"created_at" validate:"required,datetime=2006-01-02T15:04:05Z07:00"`
 }
 
 func (h *Handlers) ReceiveWebhook(w http.ResponseWriter, r *http.Request) {
@@ -24,6 +24,13 @@ func (h *Handlers) ReceiveWebhook(w http.ResponseWriter, r *http.Request) {
 	dec := json.NewDecoder(r.Body)
 	err := dec.Decode(&webhookEvent)
 	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	// validate webhookEvent
+	if err := h.validator.Struct(webhookEvent); err != nil {
+		log.Printf("validation error: %s, for %+v", err, webhookEvent)
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}

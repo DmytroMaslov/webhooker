@@ -5,6 +5,8 @@ import (
 	"net/http/pprof"
 	"time"
 	"webhooker/internal/services"
+
+	"github.com/go-playground/validator/v10"
 )
 
 const (
@@ -12,14 +14,16 @@ const (
 )
 
 type Handlers struct {
-	stream *services.WebhookService
-	order  *services.OrderService
+	stream    *services.WebhookService
+	order     *services.OrderService
+	validator *validator.Validate
 }
 
 func NewHandler(stream *services.WebhookService, order *services.OrderService) *Handlers {
 	return &Handlers{
-		stream: stream,
-		order:  order,
+		stream:    stream,
+		order:     order,
+		validator: validator.New(),
 	}
 }
 
